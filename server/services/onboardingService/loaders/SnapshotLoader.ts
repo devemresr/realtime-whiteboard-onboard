@@ -4,79 +4,102 @@ import SnapshotSchema, { SnapshotData } from '../../../schemas/SnapshotSchema';
 import { REDIS_KEYS } from '../../../constants/RedisConstants';
 import { CacheMiss } from '../onboardingTypes';
 import { cleanDocument } from '../../../util/cleanDocuments';
+import logger from '../../../util/logger';
 
 const gunzip = promisify(gUnzipCallback);
+
+interface SnapshotResult {
+	messages: any[];
+	packageIds: string[];
+}
+
+interface SnapshotResultWithCacheMiss extends SnapshotResult {
+	cacheMisses: CacheMiss[];
+}
 
 export class SnapshotLoader {
 	async load(
 		roomId: string,
 		cachedSnapshots: any[],
 		snapshotEventCount: number,
-		cacheMisses: CacheMiss[]
-	): Promise<{ messages: any[]; packageIds: string[] }> {
+	): Promise<SnapshotResultWithCacheMiss> {
 		// Case 1: No snapshots expected
 		if (snapshotEventCount === 0) {
-			return { messages: [], packageIds: [] };
+			return { messages: [], packageIds: [], cacheMisses: [] };
 		}
 
-		// Case 2: Snapshots expected but cache is empty - load from DB
-		if (snapshotEventCount > 0 && cachedSnapshots.length === 0) {
-			return await this.loadFromDb(roomId, cacheMisses);
+		// Case 2: Snapshots expected but cache is empty — load from DB and backfill cache
+		if (cachedSnapshots.length === 0) {
+			return await this.loadFromDb(roomId);
 		}
 
-		// Case 3: Use cached snapshots
-		return await this.loadFromCache(cachedSnapshots);
+		// Case 3: Cache was warm — unzip and return, nothing to backfill
+		const { messages, packageIds } = await this.loadFromCache(cachedSnapshots);
+		return { messages, packageIds, cacheMisses: [] };
 	}
 
+	// Returns cacheMisses because it fetched from DB and needs to backfill Redis
 	private async loadFromDb(
 		roomId: string,
-		cacheMisses: CacheMiss[]
-	): Promise<{ messages: any[]; packageIds: string[] }> {
+	): Promise<SnapshotResultWithCacheMiss> {
 		const snapshotsFromDb = await SnapshotSchema.find({ roomId }).lean();
 		const unzippedSnapshots = await this.unzip(snapshotsFromDb);
 
 		const messages = unzippedSnapshots.flatMap(({ data }) => data);
 		const packageIds = this.extractPackageIds(unzippedSnapshots);
 
-		cacheMisses.push({
-			key: REDIS_KEYS.roomData.cachedSnapshots(roomId),
-			data: snapshotsFromDb.map(cleanDocument),
-		});
-
-		console.log(
-			`[ONBOARDING] Loaded ${messages.length} events from DB snapshots`
+		logger.debug(
+			{
+				roomId,
+				snapshotCount: snapshotsFromDb.length,
+				messageCount: messages.length,
+			},
+			'Loaded snapshots from DB',
 		);
-		return { messages, packageIds };
+
+		return {
+			messages,
+			packageIds,
+			cacheMisses: [
+				{
+					key: REDIS_KEYS.roomData.cachedSnapshots(roomId),
+					data: snapshotsFromDb.map(cleanDocument),
+				},
+			],
+		};
 	}
 
-	private async loadFromCache(
-		cachedSnapshots: any[]
-	): Promise<{ messages: any[]; packageIds: string[] }> {
+	// No cacheMisses — cache was already warm, nothing to backfill
+	private async loadFromCache(cachedSnapshots: any[]): Promise<SnapshotResult> {
 		const unzippedSnapshots = await this.unzip(cachedSnapshots);
 		const messages = unzippedSnapshots.flatMap(({ data }) => data);
 		const packageIds = this.extractPackageIds(unzippedSnapshots);
 
-		console.log(`[ONBOARDING] Loaded ${messages.length} events from cache`);
+		logger.debug(
+			{ snapshotCount: cachedSnapshots.length, messageCount: messages.length },
+			'Loaded snapshots from cache',
+		);
+
 		return { messages, packageIds };
 	}
 
-	private async unzip<T>(
-		snapshots: string[] | SnapshotData[]
-	): Promise<Array<{ id: string; data: T }>> {
+	private async unzip(
+		snapshots: string[] | SnapshotData[],
+	): Promise<Array<{ id: string; data: Array<{ packageId: string }> }>> {
 		const entries = this.parseSnapshots(snapshots);
-		const unzipped: Array<{ id: string; data: T }> = [];
+		const unzipped: Array<{ id: string; data: Array<{ packageId: string }> }> =
+			[];
 
 		for (const entry of entries) {
 			try {
 				const compressedBuffer = Buffer.from(entry.compressed, 'base64');
 				const decompressed = await gunzip(compressedBuffer);
 				const data = JSON.parse(decompressed.toString());
-
 				unzipped.push({ id: entry.id, data });
 			} catch (error) {
-				console.error(
-					`[ONBOARDING] Failed to decompress snapshot ${entry.id}:`,
-					error
+				logger.error(
+					{ err: error, snapshotId: entry.id },
+					'Failed to decompress snapshot',
 				);
 			}
 		}
@@ -85,7 +108,7 @@ export class SnapshotLoader {
 	}
 
 	private parseSnapshots(
-		snapshots: string[] | SnapshotData[]
+		snapshots: string[] | SnapshotData[],
 	): Array<{ id: string; compressed: string }> {
 		if (!Array.isArray(snapshots) || snapshots.length === 0) {
 			return [];
@@ -108,9 +131,9 @@ export class SnapshotLoader {
 		}));
 	}
 
-	private extractPackageIds(snapshots: any[]): string[] {
-		return snapshots.flatMap((snapshot) =>
-			snapshot.data.map((item: any) => item.packageId)
+	private extractPackageIds(snapshots: Array<{ data: any[] }>): string[] {
+		return snapshots.flatMap(({ data }) =>
+			data.map((item: any) => item.packageId),
 		);
 	}
 }

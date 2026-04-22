@@ -24,7 +24,7 @@ export class DebugLogger {
 
 		if (metaDataExists === 0) {
 			console.error(
-				'[ONBOARDING] Room metadata missing - retrying initialization'
+				'[ONBOARDING] Room metadata missing - retrying initialization',
 			);
 			return this.parseDebugInfo(debugArray);
 		}
@@ -34,16 +34,15 @@ export class DebugLogger {
 		// Only log errors and warnings, not full debug info every time
 		if (debug.stage === 'ERROR_MISMATCH') {
 			console.error(
-				`[ONBOARDING] Event mismatch - Expected: ${debug.totalEventCount}, Found: ${debug.currentTotal}, Missing: ${debug.mismatch}`
+				`[ONBOARDING] Event mismatch - Expected: ${debug.totalEventCount}, Found: ${debug.currentTotal}, Missing: ${debug.mismatch}`,
 			);
 		} else if (debug.mismatch > 0) {
 			console.warn(
-				`[ONBOARDING] Minor event discrepancy: ${debug.mismatch} events`
+				`[ONBOARDING] Minor event discrepancy: ${debug.mismatch} events`,
 			);
 		}
 
-		// Optional: Enable verbose logging via environment variable
-		if (process.env.DEBUG_ONBOARDING === 'true') {
+		if (process.env.NODE_ENV === 'development') {
 			this.logVerbose(debug, snapshots, persisted, inflight);
 		}
 
@@ -54,19 +53,19 @@ export class DebugLogger {
 		debug: OnboardingDebugInfo,
 		snapshots: string[],
 		persisted: string[],
-		inflight: string[]
+		inflight: string[],
 	): void {
 		console.log('=== ONBOARDING DEBUG ===');
 		console.log(`Stage: ${debug.stage}`);
 		console.log(
-			`Events: ${debug.currentTotal}/${debug.totalEventCount} (${debug.mismatch === 0 ? '✓' : '✗'})`
+			`Events: ${debug.currentTotal}/${debug.totalEventCount} (${debug.mismatch === 0 ? '✓' : '✗'})`,
 		);
 		console.log(
-			`Breakdown: Snapshots=${debug.snapshotEventCount} (${debug.snapshotPairCount} pairs), Persisted=${debug.persistedEventCount}, Inflight=${debug.inflightEventCount}`
+			`Breakdown: Snapshots=${debug.snapshotEventCount} (${debug.snapshotPairCount} pairs), Persisted=${debug.persistedEventCount}, Inflight=${debug.inflightEventCount}`,
 		);
 		console.log(`TTL: ${debug.ttlSet === 1 ? 'Set' : 'Failed'}`);
 		console.log(
-			`Arrays: Snapshots=${snapshots.length / 2}, Persisted=${persisted.length}, Inflight=${inflight.length}`
+			`Arrays: Snapshots=${snapshots.length / 2}, Persisted=${persisted.length}, Inflight=${inflight.length}`,
 		);
 		console.log('========================\n');
 	}

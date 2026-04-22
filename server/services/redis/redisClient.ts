@@ -12,7 +12,7 @@ export class RedisClient extends EventEmitter {
 
 		this.config = {
 			host: process.env.REDIS_HOST || 'localhost',
-			port: parseInt(process.env.REDIS_PORT || '6380'),
+			port: parseInt(process.env.REDIS_PORT || '6379'),
 			maxRetriesPerRequest: 3,
 			connectTimeout: 10000,
 			keepAlive: 30000,

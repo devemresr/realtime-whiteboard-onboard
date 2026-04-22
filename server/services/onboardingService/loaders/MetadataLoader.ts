@@ -29,14 +29,14 @@ export class MetadataLoader {
 			} catch (error) {
 				console.error(
 					`[ONBOARDING] Metadata load attempt ${attempt + 1}/${this.maxRetries} failed:`,
-					error
+					error,
 				);
 
 				if (attempt < this.maxRetries - 1) {
 					await this.delay((attempt + 1) * this.baseRetryDelay);
 				} else {
 					console.error(
-						`[ONBOARDING] All metadata load attempts failed for: ${roomId}`
+						`[ONBOARDING] All metadata load attempts failed for: ${roomId}`,
 					);
 					throw new Error('Loading metadata from db has failed');
 				}
@@ -46,27 +46,22 @@ export class MetadataLoader {
 
 	private extractMetadata(dbMeta: any): RoomMetaDataBase {
 		return {
-			totalEventsReceived: dbMeta.totalEventsReceived,
 			inflightAwaitingProcessingCount: dbMeta.inflightAwaitingProcessingCount,
 			snapshottedAwaitingPersistCount: dbMeta.snapshottedAwaitingPersistCount,
 			snapshotTotalEventCount: dbMeta.snapshotTotalEventCount,
 			roomId: dbMeta.roomId,
 			persistedAwaitingSnapshotCount: dbMeta.persistedAwaitingSnapshotCount,
-			completedCount: dbMeta.completedCount,
+			completedProcessingCount: dbMeta.completedProcessingCount,
 			snapshotCount: dbMeta.snapshotCount,
 			lastSnapshotAt: dbMeta.lastSnapshotAt,
-			createdAt: dbMeta.createdAt,
-			lastEventAt: dbMeta.lastEventAt,
 			lastPersistedAt: dbMeta.lastPersistedAt,
 			version: dbMeta.version,
-			lastErrorAt: 0,
-			consecutiveErrors: 0,
 		};
 	}
 
 	private async writeToRedis(
 		roomId: string,
-		metaData: RoomMetaDataBase
+		metaData: RoomMetaDataBase,
 	): Promise<void> {
 		await this.redis.eval(
 			writeOverMetaDataScript,
@@ -75,7 +70,7 @@ export class MetadataLoader {
 			REDIS_KEYS.activeRooms.snapshotPendingActiveRooms(),
 			REDIS_KEYS.activeRooms.persistencePendingActiveRooms(),
 			roomId,
-			JSON.stringify(metaData)
+			JSON.stringify(metaData),
 		);
 	}
 

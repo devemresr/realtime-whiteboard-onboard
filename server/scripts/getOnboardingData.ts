@@ -14,7 +14,12 @@ if roomMetaDataExists == 0 then
 end
 
 -- Get total event count
-local totalEventCount = tonumber(redis.call('HGET', roomMetaDataHashKey, 'totalEventsReceived')) or 0
+local persistedAwaitingSnapshotCount = tonumber(redis.call('HGET', roomMetaDataHashKey, 'persistedAwaitingSnapshotCount')) or 0
+local inflightAwaitingProcessingCount = tonumber(redis.call('HGET', roomMetaDataHashKey, 'inflightAwaitingProcessingCount')) or 0
+local snapshottedAwaitingPersistCount = tonumber(redis.call('HGET', roomMetaDataHashKey, 'snapshottedAwaitingPersistCount')) or 0
+local completedProcessingCount = tonumber(redis.call('HGET', roomMetaDataHashKey, 'completedProcessingCount')) or 0 
+local totalEventCount = completedProcessingCount + snapshottedAwaitingPersistCount + inflightAwaitingProcessingCount +persistedAwaitingSnapshotCount
+
 local currentTotal = 0
 
 -- Get snapshot event count
@@ -37,7 +42,6 @@ if totalEventCount - currentTotal == 0 then
     debug_info = {'snapshots_only', totalEventCount, currentTotal, snapshotEventCount, snapshotPairCount, ttlSet, 0, 0, 0}
     return {1, snapshots, {}, {}, debug_info}
 else
-    local persistedAwaitingSnapshotCount = tonumber(redis.call('HGET', roomMetaDataHashKey, 'persistedAwaitingSnapshotCount')) or 0
     local persistedAwaitingSnapshotEvents = redis.call('HGETALL', persistedAwaitingSnapshotHashKey)
     currentTotal = currentTotal + persistedAwaitingSnapshotCount
     
@@ -45,7 +49,6 @@ else
         debug_info = {'snapshots_and_persisted', totalEventCount, currentTotal, snapshotEventCount, snapshotPairCount, ttlSet, persistedAwaitingSnapshotCount, 0, 0}
         return {1, snapshots, persistedAwaitingSnapshotEvents, {}, debug_info}
     else
-        local inflightAwaitingProcessingCount = tonumber(redis.call('HGET', roomMetaDataHashKey, 'inflightAwaitingProcessingCount') or 0)
         local inflightAwaitingProcessingEvents = redis.call('HGETALL', inflightAwaitingProcessingHashKey)
         currentTotal = currentTotal + inflightAwaitingProcessingCount
         

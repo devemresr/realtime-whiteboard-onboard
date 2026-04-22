@@ -1,28 +1,46 @@
-import { parseRedisFields } from '../../../util/parseRedisFields';
+import {
+	MessageCategory,
+	NetworkCanvasMessage,
+	NetworkCanvasOperation,
+	NetworkCanvasEvent,
+} from '@/types';
 
 export class MessageProcessor {
-	parseRedisFields(redisFields: any): any[] {
-		return Object.values(parseRedisFields(redisFields));
-	}
-
-	groupAndSortByStroke(messages: any[]): any[] {
-		const grouped = messages.flat().reduce(
+	groupByCategory(messages: NetworkCanvasMessage[]): {
+		[MessageCategory.DRAWING]?: NetworkCanvasOperation[];
+		[MessageCategory.EVENT]?: NetworkCanvasEvent[];
+	} {
+		return messages.flat().reduce(
 			(acc, msg) => {
-				const strokeId = msg.strokeId;
-				if (!acc[strokeId]) acc[strokeId] = [];
-				acc[strokeId].push(msg);
+				const category = msg.category;
+				if (!acc[category]) acc[category] = [];
+				(acc[category] as NetworkCanvasMessage[]).push(msg);
 				return acc;
 			},
-			{} as Record<string, typeof messages>
+			{} as {
+				[MessageCategory.DRAWING]?: NetworkCanvasOperation[];
+				[MessageCategory.EVENT]?: NetworkCanvasEvent[];
+			},
+		);
+	}
+
+	groupAndSortByPacketSequenceOrder(
+		packets: NetworkCanvasOperation[],
+	): NetworkCanvasOperation[][] {
+		const grouped = packets.flat().reduce(
+			(acc, packet) => {
+				const { strokeId } = packet;
+				if (!acc[strokeId]) acc[strokeId] = [];
+				acc[strokeId].push(packet);
+				return acc;
+			},
+			{} as Record<string, NetworkCanvasOperation[]>,
 		);
 
-		return Object.values(grouped).map((group: any) =>
+		return Object.values(grouped).map((group) =>
 			group.length === 1
 				? group
-				: group.sort(
-						(a: any, b: any) =>
-							a.packageSequenceNumber - b.packageSequenceNumber
-					)
+				: group.sort((a, b) => a.packetSequenceNumber - b.packetSequenceNumber),
 		);
 	}
 }

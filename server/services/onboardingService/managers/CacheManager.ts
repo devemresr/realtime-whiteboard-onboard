@@ -16,23 +16,18 @@ export class CacheManager {
 
 		cacheMisses.forEach(({ key, data }) => {
 			const keyType = this.getKeyType(key);
-			console.log('keyType ', keyType);
 
 			switch (keyType) {
 				case REDIS_KEY_TYPES.CACHED_SNAPSHOT:
 					data.forEach((s: any) =>
-						pipeline.hset(key, s.snapshotId, s.compressedSnapshotData)
+						pipeline.hset(key, s.snapshotId, s.compressedSnapshotData),
 					);
 					break;
 
 				case REDIS_KEY_TYPES.PERSISTED_AWAITING_SNAPSHOT:
-					console.log(
-						'keyType is REDIS_KEY_TYPES.PERSISTED_AWAITING_SNAPSHOT:'
-					);
-
-					data.forEach((item: any) =>
-						pipeline.hset(key, item.packageId || item.id, JSON.stringify(item))
-					);
+					data.forEach((item: any) => {
+						pipeline.hset(key, item.packageId, JSON.stringify(item));
+					});
 					break;
 
 				default:
@@ -42,7 +37,7 @@ export class CacheManager {
 
 		await pipeline.exec();
 		console.log(
-			`[ONBOARDING] Wrote ${cacheMisses.length} cache misses to Redis`
+			`[ONBOARDING] Wrote ${cacheMisses.length} cache misses to Redis`,
 		);
 	}
 

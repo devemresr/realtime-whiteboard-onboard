@@ -7,25 +7,16 @@ local roomMetaDataJson = ARGV[2]
 local roomMetaDataFromDb = cjson.decode(roomMetaDataJson)
 
 redis.call('HSET', roomMetaDataHashKey,
-    'totalEventsReceived', tostring(roomMetaDataFromDb.totalEventsReceived),
     'inflightAwaitingProcessingCount', tostring(roomMetaDataFromDb.inflightAwaitingProcessingCount),
     'persistedAwaitingSnapshotCount', tostring(roomMetaDataFromDb.persistedAwaitingSnapshotCount),
     'snapshottedAwaitingPersistCount', tostring(roomMetaDataFromDb.snapshottedAwaitingPersistCount),
-    'snapshotTotalEventCount', tostring(roomMetaDataFromDb.snapshotTotalEventCount),
-    'completedCount', tostring(roomMetaDataFromDb.completedCount),
+    'completedProcessingCount', tostring(roomMetaDataFromDb.completedProcessingCount),
     'snapshotCount', tostring(roomMetaDataFromDb.snapshotCount),
+    'snapshotTotalEventCount', tostring(roomMetaDataFromDb.snapshotTotalEventCount),
     'lastSnapshotAt', tostring(roomMetaDataFromDb.lastSnapshotAt),
     'lastPersistedAt', tostring(roomMetaDataFromDb.lastPersistedAt),
-    'version', tostring(roomMetaDataFromDb.version),
-    'lastErrorAt', tostring(roomMetaDataFromDb.lastErrorAt),
-    'consecutiveErrors', tostring(roomMetaDataFromDb.consecutiveErrors),
-    'lastErrorType', tostring(roomMetaDataFromDb.lastErrorType),
-    'lastErrorMessage', tostring(roomMetaDataFromDb.lastErrorMessage)
     )
 
-redis.call('HSET', roomMetaDataHashKey,
-    'createdAt', tostring(roomMetaDataFromDb.createdAt),
-    'lastEventAt', tostring(roomMetaDataFromDb.lastEventAt))
 
 -- Add to active rooms
 redis.call('SADD', persistencePendingActiveRoomsKey, roomId)

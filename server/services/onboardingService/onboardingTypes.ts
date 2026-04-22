@@ -37,6 +37,6 @@ export type OnboardingDataTuple = [
 ];
 
 export interface CacheMiss {
-	key: string;
+	key: string; // its a dynamic key derived using REDIS_KEYS.roomdata used for rehydrating the cache
 	data: any;
 }
