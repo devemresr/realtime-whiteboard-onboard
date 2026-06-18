@@ -5,11 +5,12 @@ import { OnboardingService } from '../services/onboardingService/onboardingServi
 export function createOnboardingController(redis: Redis) {
 	return async function onboardingController(req: Request, res: Response) {
 		try {
-			const onboardingServiceI = new OnboardingService(redis);
-			const { drawing: drawingData, event: eventData } =
-				await onboardingServiceI.getData();
+			const { roomId } = req.params;
 
-			return res.status(200).json({ drawingData, eventData });
+			const onboardingServiceI = new OnboardingService(redis);
+			const { drawing, event } = await onboardingServiceI.getData(roomId);
+
+			return res.status(200).json({ drawing, event });
 		} catch (err: any) {
 			console.error('Onboarding error:', err);
 			res.status(500).json({ error: 'Failed to initialize onboarding' });

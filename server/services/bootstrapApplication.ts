@@ -6,9 +6,12 @@ import { Express } from 'express';
 export async function bootstrapApplication(app: Express) {
 	const redisMain = await RedisFactory.createClient(
 		{ port: 6379 },
-		REDIS_CLIENTS.MAIN
+		REDIS_CLIENTS.MAIN,
 	);
 	redisMain.on('error', (err) => console.error('redisMain', err));
 
-	app.get('/onboard', createOnboardingController(redisMain.getClient()));
+	app.get(
+		'/onboard/:roomId',
+		createOnboardingController(redisMain.getClient()),
+	);
 }

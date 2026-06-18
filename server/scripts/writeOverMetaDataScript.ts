@@ -6,16 +6,13 @@ local roomId = ARGV[1]
 local roomMetaDataJson = ARGV[2]
 local roomMetaDataFromDb = cjson.decode(roomMetaDataJson)
 
-redis.call('HSET', roomMetaDataHashKey,
-    'inflightAwaitingProcessingCount', tostring(roomMetaDataFromDb.inflightAwaitingProcessingCount),
-    'persistedAwaitingSnapshotCount', tostring(roomMetaDataFromDb.persistedAwaitingSnapshotCount),
-    'snapshottedAwaitingPersistCount', tostring(roomMetaDataFromDb.snapshottedAwaitingPersistCount),
-    'completedProcessingCount', tostring(roomMetaDataFromDb.completedProcessingCount),
-    'snapshotCount', tostring(roomMetaDataFromDb.snapshotCount),
-    'snapshotTotalEventCount', tostring(roomMetaDataFromDb.snapshotTotalEventCount),
-    'lastSnapshotAt', tostring(roomMetaDataFromDb.lastSnapshotAt),
-    'lastPersistedAt', tostring(roomMetaDataFromDb.lastPersistedAt),
-    )
+local args = {}
+for field, value in pairs(roomMetaDataFromDb) do
+    table.insert(args, field)
+    table.insert(args, tostring(value))
+end
+
+redis.call('HSET', roomMetaDataHashKey, unpack(args))
 
 
 -- Add to active rooms

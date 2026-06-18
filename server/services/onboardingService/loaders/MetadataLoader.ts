@@ -1,5 +1,8 @@
 import Redis from 'ioredis';
-import RoomMetaData, { RoomMetaDataBase } from '../../../schemas/RoomMetaData';
+import RoomMetaData, {
+	LeanRoomMetaData,
+	RoomMetaDataBase,
+} from '../../../schemas/RoomMetaData';
 import writeOverMetaDataScript from '../../../scripts/writeOverMetaDataScript';
 import { REDIS_KEYS } from '../../../constants/RedisConstants';
 
@@ -15,17 +18,18 @@ export class MetadataLoader {
 	async loadFromDb(roomId: string): Promise<RoomMetaDataBase | undefined> {
 		for (let attempt = 0; attempt < this.maxRetries; attempt++) {
 			try {
-				const dbMeta = await RoomMetaData.findOne({ roomId });
+				const dbMeta = await RoomMetaData.findOne({
+					roomId,
+				}).lean<LeanRoomMetaData>();
 
 				if (!dbMeta) {
 					throw new Error('No metadata found in DB');
 				}
 
-				const metaData = this.extractMetadata(dbMeta);
-				await this.writeToRedis(roomId, metaData);
+				await this.writeToRedis(roomId, dbMeta);
 
 				console.log(`[ONBOARDING] Initialized metadata for room: ${roomId}`);
-				return metaData;
+				return dbMeta;
 			} catch (error) {
 				console.error(
 					`[ONBOARDING] Metadata load attempt ${attempt + 1}/${this.maxRetries} failed:`,
@@ -42,21 +46,6 @@ export class MetadataLoader {
 				}
 			}
 		}
-	}
-
-	private extractMetadata(dbMeta: any): RoomMetaDataBase {
-		return {
-			inflightAwaitingProcessingCount: dbMeta.inflightAwaitingProcessingCount,
-			snapshottedAwaitingPersistCount: dbMeta.snapshottedAwaitingPersistCount,
-			snapshotTotalEventCount: dbMeta.snapshotTotalEventCount,
-			roomId: dbMeta.roomId,
-			persistedAwaitingSnapshotCount: dbMeta.persistedAwaitingSnapshotCount,
-			completedProcessingCount: dbMeta.completedProcessingCount,
-			snapshotCount: dbMeta.snapshotCount,
-			lastSnapshotAt: dbMeta.lastSnapshotAt,
-			lastPersistedAt: dbMeta.lastPersistedAt,
-			version: dbMeta.version,
-		};
 	}
 
 	private async writeToRedis(

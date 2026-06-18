@@ -45,12 +45,10 @@ export class OnboardingService {
 		this.messageProcessor = new MessageProcessor();
 	}
 
-	// async getData(roomId: string) { currently hardcoded roomId for dev purposes
-	async getData(): Promise<OnboardingData> {
-		const roomId = 'room2';
+	async getData(roomId: string): Promise<OnboardingData> {
 		const log = logger.child({ roomId, method: 'getData' });
 		const cacheMisses: CacheMiss[] = [];
-
+		5;
 		log.info('Fetching onboarding data');
 		const res = await this.fetchOnboardingData(roomId);
 
@@ -60,7 +58,7 @@ export class OnboardingService {
 			if (metadata) {
 				// metadata is now seeded into Redis, so retry from the top
 				log.info('Metadata loaded from DB, retrying getData');
-				return await this.getData();
+				return await this.getData(metadata.roomId);
 			}
 			log.error('Failed to initialize metadata, aborting');
 			throw new Error(`Failed to initialize metadata for room: ${roomId}`);
